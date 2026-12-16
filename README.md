@@ -3,6 +3,7 @@
 A NanoApps homebrew app that lists all 22 built-in EQ presets plus Off as tappable
 buttons. It highlights the active preset and stays in sync with the Settings app.
 It only reads and writes the OS `Playback.EQ` setting.
+The goal is to eventually turn this into a custom 3-6 band equalizer.
 
 ## Install
 1. Download `EQ-Presets.nanoapp.zip` from the Releases page and unzip it.
