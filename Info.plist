@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+        <key>CFBundleIdentifier</key>   <string>org.nanoapps.eq_presets</string>
+        <key>CFBundleName</key>         <string>EQ Presets</string>
+        <key>CFBundleExecutable</key>   <string>eq_presets</string>
+        <key>HBAppKind</key>                    <integer>1</integer>
+        <key>HBIconGlyph</key>          <string>custom_eq</string>
+        <key>HBIconColor</key>          <string>#2a9d8f</string>
+</dict>
+</plist>
