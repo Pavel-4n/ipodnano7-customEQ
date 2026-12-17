@@ -1,4 +1,3 @@
-cat <<'EOF' > ~/nanoapps-eq-presets/README.md
 # Custom EQ (iPod Nano 7G)
 
 A custom 5-band live equalizer NanoApp for the iPod Nano 7th Generation (`ipodnano7-customEQ`), featuring real-time peaking filter audio shaping and a clean 5-slider custom UI.
