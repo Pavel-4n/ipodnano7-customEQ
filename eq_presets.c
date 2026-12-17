@@ -50,7 +50,6 @@ static lv_obj_t *s_btn[N_PRESETS], *s_vlbl[N_BANDS], *s_sld[N_BANDS];
 
 static uint32_t rd32(const void *p) { return *(volatile const uint32_t *)p; }
 static void wr32(void *p, uint32_t v) { *(volatile uint32_t *)p = v; }
-static void wr16(void *p, uint16_t v) { *(volatile uint16_t *)p = v; }
 static float rdf(const void *p) { union { uint32_t u; float f; } x; x.u = rd32(p); return x.f; }
 static void wrf(void *p, float f) { union { uint32_t u; float f; } x; x.f = f; wr32(p, x.u); }
 static uint32_t f2bits(float f) { union { uint32_t u; float f; } x; x.f = f; return x.u; }
@@ -74,7 +73,7 @@ static void load_cfg(void) {
         memcpy(&m, buf, 4);
         if (m == CFG_MAGIC) {
             memcpy(s_db, buf + 4, N_BANDS);
-            for (int i = 0; i < N_BANDS; i++) {
+for (int i = 0; i < N_BANDS; i++) {
                 if (s_db[i] < -12) s_db[i] = -12;
                 if (s_db[i] > 12) s_db[i] = 12;
             }
@@ -293,16 +292,31 @@ static void on_sld(lv_event_t *e) {
     s_db[i] = (int8_t)lv_slider_get_value(lv_event_get_target(e));
     lv_label_set_text_fmt(s_vlbl[i], "%+d", (int)s_db[i]);
     report(apply_custom(!s_scan_failed));
+    save_cfg();
 }
 
 static void on_sld_release(lv_event_t *e) { (void)e; save_cfg(); }
+
+static void update_vlbl(int i) {
+    int v = s_db[i];
+    if (v > 0) {
+        update_vlbl(i);
+        lv_obj_set_style_text_color(s_vlbl[i], lv_color_hex(0x2a9d8f), 0);
+    } else if (v < 0) {
+        update_vlbl(i);
+        lv_obj_set_style_text_color(s_vlbl[i], lv_color_hex(0xe76f51), 0);
+    } else {
+        lv_label_set_text(s_vlbl[i], "0");
+        lv_obj_set_style_text_color(s_vlbl[i], lv_color_hex(0x9aa5b1), 0);
+    }
+}
 
 static void on_flat(lv_event_t *e) {
     (void)e;
     for (int i = 0; i < N_BANDS; i++) {
         s_db[i] = 0;
         lv_slider_set_value(s_sld[i], 0, LV_ANIM_OFF);
-        lv_label_set_text(s_vlbl[i], "+0");
+        update_vlbl(i);
     }
     save_cfg();
     report(apply_custom(!s_scan_failed));
@@ -410,7 +424,7 @@ HB_APP_ENTRY(payload_entry) {
     lv_obj_t *scr = lv_screen_active();
     lv_obj_set_style_bg_color(scr, lv_color_hex(0x0a0a0f), 0);
 
-    s_stat = lv_label_create(scr);
+    s_stat = lv_label_create(scr); lv_obj_add_flag(s_stat, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_style_text_color(s_stat, lv_color_hex(0xffffff), 0);
     lv_obj_align(s_stat, LV_ALIGN_TOP_MID, 0, 8);
 
@@ -420,7 +434,7 @@ HB_APP_ENTRY(payload_entry) {
         s_btn[i] = mk_btn(s_vpre, 212, 32, 4, (i + 1) * 38, s_pre[i].name, on_pick, (void *)(intptr_t)i);
 
     s_vcust = mk_box(scr, 240, 390, 0, 34);
-    lv_obj_clear_flag(s_vcust, LV_OBJ_FLAG_SCROLLABLE);
+lv_obj_clear_flag(s_vcust, LV_OBJ_FLAG_SCROLLABLE);
     for (int i = 0; i < N_BANDS; i++) {
         int x = 14 + i * 44;
         s_vlbl[i] = lv_label_create(s_vcust);
@@ -445,14 +459,16 @@ HB_APP_ENTRY(payload_entry) {
         lv_obj_set_style_text_color(fq, lv_color_hex(0x9aa5b1), 0);
         lv_obj_set_pos(fq, x, 274); lv_label_set_text(fq, s_bname[i]);
     }
-    lv_obj_t *bb = mk_btn(s_vcust, 104, 36, 12, 306, "Presets", on_back, NULL);
-    lv_obj_set_style_bg_color(bb, lv_color_hex(0x4a5060), 0);
-    lv_obj_t *bf = mk_btn(s_vcust, 104, 36, 124, 306, "Flat (0dB)", on_flat, NULL);
+    lv_obj_t *bf = mk_btn(s_vcust, 216, 36, 12, 306, "Flat (0dB)", on_flat, NULL);
     lv_obj_set_style_bg_color(bf, lv_color_hex(0x2a9d8f), 0);
+    lv_obj_t *bback = mk_btn(s_vcust, 216, 36, 12, 350, "Back", on_back, NULL);
+    lv_obj_set_style_bg_color(bback, lv_color_hex(0x343a46), 0);
+    lv_obj_set_style_border_width(bback, 1, 0);
+    lv_obj_set_style_border_color(bback, lv_color_hex(0x525b6c), 0);
     lv_obj_t *bd = mk_btn(s_vcust, 104, 36, 12, 350, "Dump", on_dump, NULL);
-    lv_obj_set_style_bg_color(bd, lv_color_hex(0x4a5060), 0);
+    lv_obj_set_style_bg_color(bd, lv_color_hex(0x4a5060), 0); lv_obj_add_flag(bd, LV_OBJ_FLAG_HIDDEN);
     lv_obj_t *br = mk_btn(s_vcust, 104, 36, 124, 350, "Rescan", on_rescan, NULL);
-    lv_obj_set_style_bg_color(br, lv_color_hex(0x4a5060), 0);
+    lv_obj_set_style_bg_color(br, lv_color_hex(0x4a5060), 0); lv_obj_add_flag(br, LV_OBJ_FLAG_HIDDEN);
 
     set_view(false);
     refresh_presets();
