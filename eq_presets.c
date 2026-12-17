@@ -12,10 +12,10 @@
          +0x2c gain dB (float) +0x60 b0 b1 b2 a1 a2 (all stored /2) */
 #define EQMOD_VTBL  0x087e8d28u
 #define HEAP_LO     0x08800000u
-#define HEAP_HI     0x0be00000u
+#define HEAP_HI     0x0bf00000u
 #define NODE_SZ     204u
 #define N_NODES     10
-#define FIRST_BAND  1
+#define FIRST_BAND  0
 #define N_PRESETS   23
 #define N_BANDS     5
 #define BAND_Q      0.9f
@@ -42,6 +42,8 @@ static int s_exp_eq = -1;
 static uint8_t *s_eqs[MAX_EQ];
 static int s_neq, s_live;
 static bool s_force_scan;
+static int s_raw;
+static uint32_t s_rawaddr[12];
 static lv_obj_t *s_stat, *s_vpre, *s_vcust, *s_bcust;
 static lv_obj_t *s_btn[N_PRESETS], *s_vlbl[N_BANDS], *s_sld[N_BANDS];
 
@@ -114,13 +116,21 @@ static void biquad_peak(float *o, float sr, float f0, float q, float db) {
 }
 
 /* ---------- locating and validating the live EQ object ---------- */
+static bool node_ok(const uint8_t *n);
+
+/* The preset EQ is the module named "EQ Playback" (name string at +0x3c).
+   +0x04 = integer sample rate, +0x20/+0x24 = Left/Right arrays of 204-byte filter nodes. */
 static bool eq_valid(uint8_t *eq) {
-    if (rd32(eq) != EQMOD_VTBL || rd32(eq + 8) != EQMOD_VTBL) return false;
+    if (rd32(eq) != EQMOD_VTBL) return false;
+    uint32_t sr = rd32(eq + 4);
+    if (sr < 8000u || sr > 96000u) return false;
+    if (rd32(eq + 0x3c) != 0x50205145u || rd32(eq + 0x40) != 0x6279616cu ||
+        rd32(eq + 0x44) != 0x006b6361u) return false;
     uint32_t l = rd32(eq + 0x20), r = rd32(eq + 0x24);
     if ((l & 3u) || (r & 3u)) return false;
     if (l < HEAP_LO || l > HEAP_HI - 0x1000u) return false;
     if (r < HEAP_LO || r > HEAP_HI - 0x1000u) return false;
-    return sr_ok(rdf(eq + 0x4c));
+    return node_ok((const uint8_t *)(uintptr_t)l) && node_ok((const uint8_t *)(uintptr_t)r);
 }
 
 static int find_eqs(int mode) {
@@ -130,16 +140,20 @@ static int find_eqs(int mode) {
     s_neq = n;
     if (mode == 0 || (mode == 1 && n > 0)) return n;
     s_neq = 0;
-    for (uintptr_t a = HEAP_LO; a < HEAP_HI && s_neq < MAX_EQ; a += 4) {
-        if (*(volatile uint32_t *)a == EQMOD_VTBL && eq_valid((uint8_t *)a))
-            s_eqs[s_neq++] = (uint8_t *)a;
+    s_raw = 0; s_rawaddr[0] = 0; s_rawaddr[1] = 0;
+    for (uintptr_t a = HEAP_LO; a < HEAP_HI; a += 4) {
+        if (*(volatile uint32_t *)a == EQMOD_VTBL) {
+            if (s_raw < 12) s_rawaddr[s_raw] = (uint32_t)a;
+            s_raw++;
+            if (s_neq < MAX_EQ && eq_valid((uint8_t *)a)) s_eqs[s_neq++] = (uint8_t *)a;
+        }
     }
     return s_neq;
 }
 
 static bool node_ok(const uint8_t *n) {
     if (!sr_ok(rdf(n + 0x1c))) return false;
-    return *(volatile const uint16_t *)(n + 0x22) <= 12;
+    return *(volatile const uint8_t *)(n + 0x22) <= 12;
 }
 
 /* The OS keeps a float copy of the coefficients (+0x60) and an integer Q25 copy
@@ -153,7 +167,7 @@ static int32_t to_q25(float c) {
 static void put_node(uint8_t *n, uint16_t type, float f, float q, float g, const float *co) {
     int32_t qi[5];
     for (int i = 0; i < 5; i++) qi[i] = to_q25(co[i]);
-    wr16(n + 0x22, type);
+    *(volatile uint8_t *)(n + 0x22) = (uint8_t)type;
     wrf(n + 0x24, f);
     wrf(n + 0x28, q);
     wrf(n + 0x2c, g);
@@ -166,7 +180,9 @@ static void put_node(uint8_t *n, uint16_t type, float f, float q, float g, const
 
 static bool eq_live(uint8_t *eq) {      /* filter state non-zero => audio is flowing through it */
     uint8_t *l = (uint8_t *)(uintptr_t)rd32(eq + 0x20);
-    return (rd32(l + 0xb0) | rd32(l + 0xb4) | rd32(l + 0xb8) | rd32(l + 0xbc)) != 0;
+    uint32_t acc = 0;
+    for (int i = 0; i < 7; i++) acc |= rd32(l + 0x74 + 4 * i);
+    return acc != 0;
 }
 
 /* 0 = ok, 1 = no EQ object, 2 = unexpected layout (nothing written) */
@@ -209,7 +225,7 @@ static void report(int r) {
         lv_label_set_text_fmt(s_stat, "OK n=%d live=%d", s_neq, s_live);
     } else if (r == 1) {
         s_scan_failed = true;
-        lv_label_set_text(s_stat, "No EQ: play song, Rescan");
+        lv_label_set_text_fmt(s_stat, "raw=%d %x %x", s_raw, (unsigned)s_rawaddr[0], (unsigned)s_rawaddr[1]);
     } else {
         lv_label_set_text(s_stat, "Layout unexpected: not applied");
     }
@@ -297,7 +313,28 @@ static void on_rescan(lv_event_t *e) {
 static void on_dump(lv_event_t *e) {
     (void)e;
     int n = find_eqs(2);
-    if (n == 0) { lv_label_set_text(s_stat, "Dump: no EQModule2"); return; }
+    if (n == 0) {
+        if (s_raw > 0) {
+            uint32_t hdr[2], adr[12], rl[25];
+            void *rp[25];
+            int m = 0;
+            int cnt = s_raw < 12 ? s_raw : 12;
+            hdr[0] = 0x31574152u; hdr[1] = (uint32_t)cnt;
+            rp[m] = hdr; rl[m++] = 8;
+            for (int i = 0; i < cnt; i++) {
+                adr[i] = s_rawaddr[i];
+                rp[m] = &adr[i]; rl[m++] = 4;
+                rp[m] = (void *)(uintptr_t)s_rawaddr[i]; rl[m++] = 0x100;
+            }
+            hb_fs_mkdir("/Data");
+            hb_fs_mkdir(CFG_DIR);
+            bool ok2 = hb_fs_write_parts("/Data/EQPresets/raw.bin", rp, rl, m);
+            lv_label_set_text_fmt(s_stat, "Raw %s n=%d", ok2 ? "OK" : "FAIL", cnt);
+        } else {
+            lv_label_set_text(s_stat, "Dump: no EQModule2");
+        }
+        return;
+    }
     int id = hb_settings_get_int("Playback.EQ", 0);
     char path[48] = "/Data/EQPresets/dump_000.bin";
     path[21] = '0' + (id / 100) % 10;
