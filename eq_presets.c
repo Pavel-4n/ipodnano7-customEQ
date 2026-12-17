@@ -38,6 +38,7 @@ static const float s_fc[N_BANDS] = {60.0f, 230.0f, 910.0f, 3600.0f, 14000.0f};
 static int8_t s_db[N_BANDS];
 static bool s_custom, s_applied, s_scan_failed, s_wait_shown;
 static int s_exp_eq = -1;
+static int s_last_band = 0;
 #define MAX_EQ 4
 static uint8_t *s_eqs[MAX_EQ];
 static int s_neq, s_live;
@@ -167,6 +168,9 @@ static int32_t to_q25(float c) {
 static void put_node(uint8_t *n, uint16_t type, float f, float q, float g, const float *co) {
     int32_t qi[5];
     for (int i = 0; i < 5; i++) qi[i] = to_q25(co[i]);
+    *(volatile uint8_t *)(n + 0x20) = (type != 0) ? 1 : 0;
+    *(volatile uint8_t *)(n + 0x21) = (type != 0) ? 1 : 0;
+    *(volatile uint8_t *)(n + 0x3c) = (type != 0) ? 1 : 0;
     *(volatile uint8_t *)(n + 0x22) = (uint8_t)type;
     wrf(n + 0x24, f);
     wrf(n + 0x28, q);
@@ -205,10 +209,11 @@ static int apply_custom(bool allow_scan) {
         for (int c = 0; c < 2; c++) {
             uint8_t *ch = (uint8_t *)(uintptr_t)rd32(s_eqs[e] + 0x20 + 4 * c);
             float sr = rdf(ch + 0x1c);
-            for (int i = 0; i < N_BANDS; i++) {
+            int use_idx = (s_last_band >= 0 && s_last_band < N_BANDS) ? s_last_band : 0;
+            {
                 float co[5];
-                biquad_peak(co, sr, s_fc[i], BAND_Q, (float)s_db[i]);
-                put_node(ch + (FIRST_BAND + i) * NODE_SZ, 7, s_fc[i], BAND_Q, (float)s_db[i], co);
+                biquad_peak(co, sr, s_fc[use_idx], BAND_Q, (float)s_db[use_idx]);
+                put_node(ch + FIRST_BAND * NODE_SZ, 7, s_fc[use_idx], BAND_Q, (float)s_db[use_idx], co);
             }
             for (int k = FIRST_BAND + N_BANDS; k < N_NODES; k++)
                 put_node(ch + k * NODE_SZ, 0, 0.0f, 0.0f, 0.0f, pass);
@@ -284,6 +289,7 @@ static void on_pick(lv_event_t *e) {
 
 static void on_sld(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
+    s_last_band = i;
     s_db[i] = (int8_t)lv_slider_get_value(lv_event_get_target(e));
     lv_label_set_text_fmt(s_vlbl[i], "%+d", (int)s_db[i]);
     report(apply_custom(!s_scan_failed));
@@ -432,8 +438,12 @@ HB_APP_ENTRY(payload_entry) {
         lv_obj_add_event_cb(s_sld[i], on_sld_release, LV_EVENT_RELEASED, NULL);
 
         lv_obj_t *fq = lv_label_create(s_vcust);
+        lv_obj_set_width(fq, 44);
+        lv_label_set_long_mode(fq, LV_LABEL_LONG_CLIP);
+        lv_obj_set_style_text_align(fq, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_font(fq, &lv_font_montserrat_14, 0);
         lv_obj_set_style_text_color(fq, lv_color_hex(0x9aa5b1), 0);
-        lv_obj_set_pos(fq, x - 2, 274); lv_label_set_text(fq, s_bname[i]);
+        lv_obj_set_pos(fq, x, 274); lv_label_set_text(fq, s_bname[i]);
     }
     lv_obj_t *bb = mk_btn(s_vcust, 104, 36, 12, 306, "Presets", on_back, NULL);
     lv_obj_set_style_bg_color(bb, lv_color_hex(0x4a5060), 0);
