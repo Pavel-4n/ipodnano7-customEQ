@@ -1,15 +1,17 @@
-# EQ Presets for NanoApps (iPod nano 7th gen)
+cat <<'EOF' > ~/nanoapps-eq-presets/README.md
+# Custom EQ (iPod Nano 7G)
 
-A NanoApps homebrew app that lists all 22 built-in EQ presets plus Off as tappable
-buttons. It highlights the active preset and stays in sync with the Settings app.
-It only reads and writes the OS `Playback.EQ` setting.
-The goal is to eventually turn this into a custom 3-6 band equalizer.
+A custom 5-band live equalizer NanoApp for the iPod Nano 7th Generation (`ipodnano7-customEQ`), featuring real-time peaking filter audio shaping and a clean 5-slider custom UI.
 
-## Install
-1. Download `EQ-Presets.nanoapp.zip` from the Releases page and unzip it.
-2. Connect the iPod and copy the `EQ Presets.nanoapp` folder into the `Apps` folder on its disk.
-3. Eject. If the icon doesn't show, open Settings and go Home, or restart the iPod.
+## Features
+- **5-Band Real-Time Audio Shaping:** Adjusts frequency bands across the mix (`60Hz` bass, `230Hz` vocal body/proximity, `910Hz` midrange clarity/presence, `3.6k` hi-hats, and `14k` air/tambourine) using biquad peaking filter math (`type 7`).
+- **Custom 5-Slider Screen:** Individual `-12` to `+12` dB vertical sliders with a quick **Flat (0dB)** reset, **Presets** navigation, **Dump**, and **Rescan** controls.
+- **Crisp Nano 7G Layout:** Centered `44px` frequency column labels rendered in `14pt` Montserrat (`&lv_font_montserrat_14`) with clipping enabled so labels don't overlap on the sides.
 
-## Build from source
-Copy this folder to `apps/eq_presets` inside a clone of
-https://github.com/nfzerox/NanoApps, then run `./start` and choose "Install one app".
+## Installation (Release `.nanoapp.zip`)
+1. Download `EQ-Presets.nanoapp.zip` from the latest release.
+2. Extract `EQ Presets.nanoapp` and copy it into the `Apps/` folder on your iPod Nano 7G (or install it via your NanoApps installer/workflow).
+3. Safely eject/unmount the iPod, start audio playback, and open **Custom EQ** from the home screen.
+
+## Building & Deploying from WSL
+1. Build and stage the app:
