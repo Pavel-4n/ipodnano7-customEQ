@@ -10,7 +10,7 @@ A custom 5-band live equalizer NanoApp for the iPod Nano 7th Generation (`ipodna
 
 ## Features
 - **5-Band Real-Time Audio Shaping:** Adjusts frequency bands across the mix (`60Hz` bass, `230Hz` vocal body/proximity, `910Hz` midrange clarity/presence, `3.6k` hi-hats, and `14k` air/tambourine) using biquad peaking filter math (`type 7`).
-- **Custom 5-Slider Screen:** Individual `-12` to `+12` dB vertical sliders with live color-coded dB readouts (`+8` teal for boosts, `-4` coral for cuts, `0` neutral gray), auto-save on adjustment, and stacked full-width **Flat (0dB)** and **Back** buttons.
+- **Custom 5-Slider Screen:** Individual `-12` to `+12` dB vertical sliders with live dB readouts (`+8`, `0`, `-4`), auto-save on adjustment (`save_cfg()` in `on_sld`), and stacked full-width **Flat (0dB)** and **Back** buttons.
 - **Crisp Nano 7G Layout:** Centered `44px` frequency column labels rendered in `14pt` Montserrat (`&lv_font_montserrat_14`) with clipping enabled so labels don't overlap on the sides, plus a custom 5-band icon (`icon.png`).
 
 ## Installation (Release `.nanoapp.zip`)
